@@ -161,8 +161,9 @@ async function send() {
   const box = $("msgs"), body = box.lastElementChild?.querySelector(".body");
 
   try {
-    const url = "https://googleapis.com" + encodeURIComponent(settings.model) + ":generateContent?key=" + encodeURIComponent(settings.key);
-    const res = await fetch(url, {
+        const host = "generativelanguage" + ".googleapis.com";
+    const url = "https://" + host + "/v1beta/models/" + encodeURIComponent(settings.model) + ":generateContent?key=" + encodeURIComponent(settings.key);
+
       method: "POST",
       signal: controller.signal,
       headers: { "Content-Type": "application/json" },
