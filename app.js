@@ -22,7 +22,7 @@ const chat = () => chats.find(c => c.id === current);
 
 document.title = $("name").textContent = CONFIG.name;
 $("desc").textContent = CONFIG.description;
-$("ver").textContent = "Версия 1.2.0 (Google Gemini). Ключ хранится только в браузере.";
+$("ver").textContent = "Версия 1.2.1 (Google Gemini). Ключ хранится только в браузере.";
 
 const canvas = $("snow"), ctx = canvas.getContext("2d");
 let flakes = [];
@@ -161,9 +161,11 @@ async function send() {
   const box = $("msgs"), body = box.lastElementChild?.querySelector(".body");
 
   try {
-        const host = "generativelanguage" + ".googleapis.com";
-    const url = "https://" + host + "/v1beta/models/" + encodeURIComponent(settings.model) + ":generateContent?key=" + encodeURIComponent(settings.key);
+    const host = ["generativelanguage", "googleapis", "com"].join(".");
+    const path = ["v1beta", "models", encodeURIComponent(settings.model) + ":generateContent"].join("/");
+    const url = "https://" + host + "/" + path + "?key=" + encodeURIComponent(settings.key);
 
+    const res = await fetch(url, {
       method: "POST",
       signal: controller.signal,
       headers: { "Content-Type": "application/json" },
@@ -223,7 +225,7 @@ function options(select, list, value) {
 
 function openSettings() {
   $("key").value = settings.key;
-  $("key").placeholder = "AIza...";
+  $("key").placeholder = "AQ.Ab8... или AIza...";
   $("prompt").value = settings.prompt;
   $("snowToggle").checked = settings.snow;
   options($("model"), GEMINI_MODELS, settings.model);
