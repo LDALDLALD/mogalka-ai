@@ -254,3 +254,27 @@ async function openSettings() {
   if (!settings.key) return;
   try {
     const r = await fetch("https://groq.com", { headers: { Authorization: "Bearer " + settings.key } });
+const ids = (await r.json()).data.map(m => m.id).filter(id => !/whisper|tts|orpheus|guard/i.test(id));
+options($("model"), [...CONFIG.models, ...ids], $("model").value);
+} catch {}
+}
+$("openSet").onclick = openSettings;
+$("close").onclick = () => $("set").close();
+$("mode").onchange = () => $("prompt").value = CONFIG.modes[$("mode").value];
+$("save").onclick = () => {
+settings = { key: $("key").value.trim(), model: $("model").value, mode: $("mode").value, prompt: $("prompt").value, snow: $("snowToggle").checked };
+store("ai_settings", settings);
+$("set").close();
+};
+$("new").onclick = () => { current = null; $("side").classList.remove("open"); render(); };
+$("menu").onclick = e => { e.stopPropagation(); $("side").classList.toggle("open"); };
+document.querySelector("main").onclick = () => $("side").classList.remove("open");
+$("send").onclick = send;
+$("input").oninput = e => { e.target.style.height = ""; e.target.style.height = e.target.scrollHeight + 2 + "px"; };
+$("input").onkeydown = e => {
+if (e.key === "Enter" && !e.shiftKey && !e.isComposing && !matchMedia("(pointer: coarse)").matches) {
+e.preventDefault();
+if (!controller) send();
+}
+};
+render();
