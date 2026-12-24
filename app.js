@@ -2,18 +2,55 @@ const $ = id => document.getElementById(id);
 const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { alert("Память браузера заполнена. Удалите старые чаты."); } };
 
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("sw.js").catch(() => {});
+}
+
 const modeNames = Object.keys(CONFIG.modes);
-let settings = load("ai_settings", { key: "", model: CONFIG.models[0], mode: modeNames[0], prompt: CONFIG.modes[modeNames[0]] });
+let settings = load("ai_settings", { key: "", model: CONFIG.models[0], mode: modeNames[0], prompt: CONFIG.modes[modeNames[0]], snow: true });
+if (settings.snow === undefined) settings.snow = true;
 let chats = load("ai_chats", []);
 let current = chats[0]?.id, files = [], controller = null;
 
-// фото не сохраняются в историю, чтобы не переполнить память браузера
 const save = () => store("ai_chats", chats.map(c => ({ ...c, messages: c.messages.map(({ images, ...m }) => m) })));
 const chat = () => chats.find(c => c.id === current);
 
 document.title = $("name").textContent = CONFIG.name;
 $("desc").textContent = CONFIG.description;
 $("ver").textContent = "Версия " + CONFIG.version + ". Ключ хранится только в этом браузере.";
+
+const canvas = $("snow"), ctx = canvas.getContext("2d");
+let flakes = [];
+function initSnow() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+  flakes = Array.from({ length: 40 }, () => ({
+    x: Math.random() * canvas.width,
+    y: Math.random() * canvas.height,
+    r: Math.random() * 2.5 + 1,
+    s: Math.random() * 1 + 0.4,
+    d: Math.random() * 0.5 - 0.25
+  }));
+}
+function drawSnow() {
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  if (settings.snow) {
+    ctx.fillStyle = "rgba(255, 255, 255, 0.65)";
+    ctx.beginPath();
+    for (const f of flakes) {
+      ctx.moveTo(f.x, f.y);
+      ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+      f.y += f.s;
+      f.x += f.d;
+      if (f.y > canvas.height) { f.y = -5; f.x = Math.random() * canvas.width; }
+    }
+    ctx.fill();
+  }
+  requestAnimationFrame(drawSnow);
+}
+window.addEventListener("resize", initSnow);
+initSnow();
+drawSnow();
 
 function renderList() {
   $("list").replaceChildren(...chats.map(c => {
@@ -66,7 +103,7 @@ function render() {
     el.append(body);
     return el;
   }));
-  if (!list.length) $("msgs").innerHTML = '<div class="empty">Чем помочь?</div>';
+  if (!list.length) $("msgs").innerHTML = '<div class="empty">🎄 С наступающим! Чем помочь?<span>Напиши задачу, идею для ролика или любой вопрос</span></div>';
   $("msgs").scrollTop = $("msgs").scrollHeight;
 }
 
@@ -79,7 +116,7 @@ function apiMessages(list) {
     const m = list[i];
     const text = m.role === "user" ? m.content + (m.fileText || "") : clean(m.content);
     size += text.length;
-    if (size > 16000 && out.length) break; // бережём бесплатный лимит
+    if (size > 16000 && out.length) break;
     const content = vision && i === lastImg
       ? [{ type: "text", text: text || "Что на фото?" }, ...m.images.slice(0, 3).map(url => ({ type: "image_url", image_url: { url } }))]
       : text;
@@ -191,11 +228,12 @@ function options(select, list, value) {
 async function openSettings() {
   $("key").value = settings.key;
   $("prompt").value = settings.prompt;
+  $("snowToggle").checked = settings.snow;
   options($("model"), CONFIG.models, settings.model);
   options($("mode"), modeNames, settings.mode);
   $("set").showModal();
   if (!settings.key) return;
-  try { // свежий список моделей прямо от Groq
+  try {
     const r = await fetch("https://api.groq.com/openai/v1/models", { headers: { Authorization: "Bearer " + settings.key } });
     const ids = (await r.json()).data.map(m => m.id).filter(id => !/whisper|tts|orpheus|guard/i.test(id));
     options($("model"), [...CONFIG.models, ...ids], $("model").value);
@@ -206,7 +244,7 @@ $("openSet").onclick = openSettings;
 $("close").onclick = () => $("set").close();
 $("mode").onchange = () => $("prompt").value = CONFIG.modes[$("mode").value];
 $("save").onclick = () => {
-  settings = { key: $("key").value.trim(), model: $("model").value, mode: $("mode").value, prompt: $("prompt").value };
+  settings = { key: $("key").value.trim(), model: $("model").value, mode: $("mode").value, prompt: $("prompt").value, snow: $("snowToggle").checked };
   store("ai_settings", settings);
   $("set").close();
 };

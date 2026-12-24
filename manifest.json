@@ -1,0 +1,17 @@
+{
+  "name": "MOGALKA AI",
+  "short_name": "MOGALKA AI",
+  "description": "Твой личный новогодний ИИ-помощник",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#070d19",
+  "theme_color": "#070d19",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

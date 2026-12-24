@@ -1,39 +1,46 @@
-:root{color-scheme:dark;--bg:#0d0718;--side:#140b26;--card:#1d1235;--line:#35235a;--text:#f3eefc;--mute:#a796c6;--pink:#ff2e88;--yellow:#ffe14d}
+:root{color-scheme:dark;--bg:#070d19;--side:#0c1629;--card:#13223d;--line:#233b66;--text:#f0f6ff;--mute:#8ca6cc;--pink:#e63946;--yellow:#ffd166;--ice:#4cc9f0}
 *{box-sizing:border-box}
-body{margin:0;display:flex;height:100vh;height:100dvh;background:var(--bg);color:var(--text);font:16px/1.6 Onest,system-ui,sans-serif;overflow:hidden}
-button,input,select,textarea{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 12px}
+body{margin:0;display:flex;height:100vh;height:100dvh;background:radial-gradient(circle at top,#112240 0%,var(--bg) 75%);color:var(--text);font:16px/1.6 Onest,system-ui,sans-serif;overflow:hidden;position:relative}
+#snow{position:fixed;inset:0;pointer-events:none;z-index:1}
+.garland{position:fixed;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,#e63946,#ffd166,#06d6a0,#4cc9f0,#e63946);background-size:200% 100%;animation:gmove 6s linear infinite;z-index:20}
+@keyframes gmove{0%{background-position:0% 50%}100%{background-position:200% 50%}}
+aside,main{position:relative;z-index:2}
+button,input,select,textarea{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 12px;transition:0.2s}
+button:hover,.clip:hover{border-color:var(--yellow)}
 button,.clip{cursor:pointer}
-.primary{background:var(--pink);border-color:var(--pink);color:#fff;font-weight:600}
+.primary{background:linear-gradient(135deg,#e63946,#d62828);border-color:var(--yellow);color:#fff;font-weight:600;box-shadow:0 0 14px #e6394666}
+.primary:hover{box-shadow:0 0 20px #ffd16688}
 :focus-visible{outline:2px solid var(--yellow)}
-aside{width:270px;flex:none;background:var(--side);display:flex;flex-direction:column;gap:10px;padding:12px}
+aside{width:270px;flex:none;background:var(--side);border-right:1px solid var(--line);display:flex;flex-direction:column;gap:10px;padding:14px 12px 12px}
 nav{flex:1;overflow-y:auto}
-.chat{display:flex;border-radius:8px}
+.chat{display:flex;border-radius:8px;margin-bottom:2px}
 .chat button{background:none;border:0;text-align:left}
 .chat button:first-child{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.chat.on{background:var(--card)}
+.chat.on{background:var(--card);border:1px solid #ffd16644}
 main{flex:1;min-width:0;display:flex;flex-direction:column}
-header{display:flex;gap:12px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--line)}
-h1{font:600 18px Unbounded,sans-serif;margin:0}
+header{display:flex;gap:12px;align-items:center;padding:12px 16px 10px;border-bottom:1px solid var(--line);background:#0c1629aa;backdrop-filter:blur(8px)}
+h1{font:600 18px Unbounded,sans-serif;margin:0;text-shadow:0 0 12px #ffd16655}
 small{color:var(--mute)}
 #menu{display:none}
 #msgs{flex:1;overflow-y:auto;padding:16px}
 .msg,footer{width:100%;max-width:800px;margin:0 auto}
 .msg{margin-bottom:20px;overflow-wrap:anywhere}
 .user{display:flex;flex-direction:column;align-items:flex-end}
-.user .body{background:var(--card);padding:10px 16px;border-radius:18px 18px 4px 18px;white-space:pre-wrap;max-width:85%}
+.user .body{background:linear-gradient(135deg,#182c4d,#13223d);border:1px solid #4cc9f044;padding:10px 16px;border-radius:18px 18px 4px 18px;white-space:pre-wrap;max-width:85%}
 .body img{max-width:220px;border-radius:10px;display:block}
 .body p{margin:0 0 10px}
-.body pre{position:relative;background:#090512;border:1px solid var(--line);border-radius:10px;padding:40px 0 0}
+.body pre{position:relative;background:#050912;border:1px solid var(--line);border-radius:10px;padding:40px 0 0}
 pre code.hljs{background:none;overflow-x:auto}
 .copy{position:absolute;top:5px;right:5px;padding:2px 10px;font-size:13px}
 table{display:block;overflow-x:auto;border-collapse:collapse}td,th{border:1px solid var(--line);padding:4px 10px}
-.empty{margin-top:18vh;text-align:center;font:600 26px Unbounded,sans-serif}
+.empty{margin-top:16vh;text-align:center;font:600 24px Unbounded,sans-serif;color:var(--yellow);text-shadow:0 0 20px #ffd16644}
+.empty span{display:block;font:400 15px Onest,sans-serif;color:var(--mute);margin-top:8px}
 footer{padding:8px 16px calc(12px + env(safe-area-inset-bottom))}
 #bar{display:flex;gap:8px;align-items:flex-end}
 #input{flex:1;min-width:0;resize:none;max-height:180px}
 .clip{padding:9px 14px;border:1px solid var(--line);border-radius:10px}
 #files button{margin:0 6px 6px 0;font-size:13px}
-dialog{width:min(520px,94vw);background:var(--side);color:var(--text);border:1px solid var(--line);border-radius:16px}
+dialog{width:min(520px,94vw);background:var(--side);color:var(--text);border:1px solid var(--yellow);border-radius:16px;box-shadow:0 0 30px #000c}
 dialog::backdrop{background:#000a}
 dialog label{display:block;margin-bottom:10px}
 dialog input,dialog select,dialog textarea{display:block;width:100%}

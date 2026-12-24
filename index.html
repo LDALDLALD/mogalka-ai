@@ -1,45 +1,66 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="ru">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
-<title>AI</title>
-<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600&family=Onest:wght@400;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
-<link rel="stylesheet" href="style.css">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>MOGALKA AI</title>
+  <meta name="theme-color" content="#070d19">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="MOGALKA AI">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/svg+xml" href="icon.svg">
+  <link rel="apple-touch-icon" href="icon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Onest:wght@400;600&family=Unbounded:wght@600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+  <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<aside id="side">
-  <button id="new" class="primary">Новый чат</button>
-  <nav id="list"></nav>
-  <button id="openSet">Настройки / Обновления ИИ</button>
-</aside>
-<main>
-  <header><button id="menu" aria-label="Чаты">☰</button><div><h1 id="name"></h1><small id="desc"></small></div></header>
-  <div id="msgs"></div>
-  <footer>
-    <div id="files"></div>
-    <div id="bar">
-      <label class="clip" title="Прикрепить файл или фото">＋<input id="file" type="file" multiple hidden accept="image/*,text/*,.md,.json,.js,.ts,.py,.html,.css,.csv,.log,.xml,.yml"></label>
-      <textarea id="input" rows="1" placeholder="Напишите сообщение"></textarea>
-      <button id="send" class="primary">Отправить</button>
+  <div class="garland"></div>
+  <canvas id="snow"></canvas>
+  <aside id="side">
+    <button id="new" class="primary">+ Новый чат</button>
+    <nav id="list"></nav>
+    <button id="openSet">⚙️ Настройки / Обновления ИИ</button>
+  </aside>
+  <main>
+    <header>
+      <button id="menu">☰</button>
+      <div>
+        <h1 id="name">MOGALKA AI</h1>
+        <small id="desc"></small>
+      </div>
+    </header>
+    <div id="msgs"></div>
+    <footer>
+      <div id="files"></div>
+      <div id="bar">
+        <label class="clip" title="Прикрепить файл или фото">＋<input id="file" type="file" multiple hidden></label>
+        <textarea id="input" rows="1" placeholder="Напишите сообщение..."></textarea>
+        <button id="send" class="primary">Отправить</button>
+      </div>
+    </footer>
+  </main>
+  <dialog id="set">
+    <h2>🎄 Настройки ИИ</h2>
+    <label>Ключ Groq<input id="key" type="password" placeholder="gsk_..."></label>
+    <label>Модель<select id="model"></select></label>
+    <label>Режим<select id="mode"></select></label>
+    <label>Системный промпт<textarea id="prompt" rows="4"></textarea></label>
+    <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
+      <input id="snowToggle" type="checkbox" style="width:auto;margin:0"> ❄️ Включить новогодний снег
+    </label>
+    <small id="ver"></small>
+    <div style="display:flex;gap:8px">
+      <button id="save" class="primary">Сохранить</button>
+      <button id="close">Отмена</button>
     </div>
-  </footer>
-</main>
-<dialog id="set">
-  <h2>Настройки ИИ</h2>
-  <label>Ключ Groq<input id="key" type="password" placeholder="gsk_..."></label>
-  <label>Модель<select id="model"></select></label>
-  <label>Режим<select id="mode"></select></label>
-  <label>Системный промпт<textarea id="prompt" rows="6"></textarea></label>
-  <small id="ver"></small>
-  <button id="save" class="primary">Сохранить</button>
-  <button id="close">Отмена</button>
-</dialog>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/12.0.2/marked.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/dompurify@3.4.0/dist/purify.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
-<script src="config.js"></script>
-<script src="app.js"></script>
+  </dialog>
+  <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.0.6/purify.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+  <script src="config.js"></script>
+  <script src="app.js"></script>
 </body>
 </html>
