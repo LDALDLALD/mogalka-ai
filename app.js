@@ -114,15 +114,41 @@ function apiMessages(list) {
   let size = 0;
   for (let i = list.length - 1; i >= 0; i--) {
     const m = list[i];
+    if (m.error) continue;
     const text = m.role === "user" ? m.content + (m.fileText || "") : clean(m.content);
+    if (!text && !(vision && i === lastImg)) continue;
     size += text.length;
-    if (size > 16000 && out.length) break;
+    if ((size > 4000 || out.length >= 6) && out.length) break;
     const content = vision && i === lastImg
       ? [{ type: "text", text: text || "Что на фото?" }, ...m.images.slice(0, 3).map(url => ({ type: "image_url", image_url: { url } }))]
       : text;
     if (text || Array.isArray(content)) out.unshift({ role: m.role, content });
   }
   return [{ role: "system", content: settings.prompt }, ...out];
+}
+
+async function fetchWithFallback(request, signal) {
+  const fallbacks = [settings.model, "openai/gpt-oss-20b", "llama-3.1-8b-instant", "qwen/qwen3.8-27b", "openai/gpt-oss-120b"];
+  const queue = [...new Set(fallbacks)];
+  let lastErr = "Ошибка сервера";
+
+  for (const modelName of queue) {
+    const res = await fetch("https://groq.com", {
+      method: "POST",
+      signal,
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + settings.key },
+      body: JSON.stringify({ model: modelName, messages: request, stream: true })
+    });
+    if (res.ok) return res;
+    if (res.status === 429) {
+      lastErr = "Все модели временно перегружены (лимит запросов в минуту). Подождите 15–20 секунд.";
+      continue;
+    }
+    const err = await res.json().catch(() => ({}));
+    lastErr = err.error?.message || "Ошибка " + res.status;
+    if (res.status === 401) break;
+  }
+  throw new Error(lastErr);
 }
 
 async function send() {
@@ -158,15 +184,7 @@ async function send() {
     if (stick) box.scrollTop = box.scrollHeight;
   };
   try {
-    const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-      method: "POST", signal: controller.signal,
-      headers: { "Content-Type": "application/json", Authorization: "Bearer " + settings.key },
-      body: JSON.stringify({ model: settings.model, messages: request, stream: true })
-    });
-    if (!res.ok) {
-      const err = await res.json().catch(() => ({}));
-      throw new Error(res.status === 429 ? "Бесплатный лимит исчерпан, подождите немного." : err.error?.message || "Ошибка " + res.status);
-    }
+    const res = await fetchWithFallback(request, controller.signal);
     const reader = res.body.getReader(), decoder = new TextDecoder();
     let buffer = "";
     while (true) {
@@ -184,6 +202,7 @@ async function send() {
       if (!frame) frame = requestAnimationFrame(paint);
     }
   } catch (e) {
+    answer.error = true;
     answer.content += e.name === "AbortError" ? "\n\n*Остановлено*" : "\n\n**Ошибка:** " + e.message;
   }
   controller = null;
@@ -234,29 +253,4 @@ async function openSettings() {
   $("set").showModal();
   if (!settings.key) return;
   try {
-    const r = await fetch("https://api.groq.com/openai/v1/models", { headers: { Authorization: "Bearer " + settings.key } });
-    const ids = (await r.json()).data.map(m => m.id).filter(id => !/whisper|tts|orpheus|guard/i.test(id));
-    options($("model"), [...CONFIG.models, ...ids], $("model").value);
-  } catch {}
-}
-
-$("openSet").onclick = openSettings;
-$("close").onclick = () => $("set").close();
-$("mode").onchange = () => $("prompt").value = CONFIG.modes[$("mode").value];
-$("save").onclick = () => {
-  settings = { key: $("key").value.trim(), model: $("model").value, mode: $("mode").value, prompt: $("prompt").value, snow: $("snowToggle").checked };
-  store("ai_settings", settings);
-  $("set").close();
-};
-$("new").onclick = () => { current = null; $("side").classList.remove("open"); render(); };
-$("menu").onclick = e => { e.stopPropagation(); $("side").classList.toggle("open"); };
-document.querySelector("main").onclick = () => $("side").classList.remove("open");
-$("send").onclick = send;
-$("input").oninput = e => { e.target.style.height = ""; e.target.style.height = e.target.scrollHeight + 2 + "px"; };
-$("input").onkeydown = e => {
-  if (e.key === "Enter" && !e.shiftKey && !e.isComposing && !matchMedia("(pointer: coarse)").matches) {
-    e.preventDefault();
-    if (!controller) send();
-  }
-};
-render();
+    const r = await fetch("https://groq.com", { headers: { Authorization: "Bearer " + settings.key } });
