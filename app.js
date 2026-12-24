@@ -1,0 +1,224 @@
+const $ = id => document.getElementById(id);
+const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { alert("Память браузера заполнена. Удалите старые чаты."); } };
+
+const modeNames = Object.keys(CONFIG.modes);
+let settings = load("ai_settings", { key: "", model: CONFIG.models[0], mode: modeNames[0], prompt: CONFIG.modes[modeNames[0]] });
+let chats = load("ai_chats", []);
+let current = chats[0]?.id, files = [], controller = null;
+
+// фото не сохраняются в историю, чтобы не переполнить память браузера
+const save = () => store("ai_chats", chats.map(c => ({ ...c, messages: c.messages.map(({ images, ...m }) => m) })));
+const chat = () => chats.find(c => c.id === current);
+
+document.title = $("name").textContent = CONFIG.name;
+$("desc").textContent = CONFIG.description;
+$("ver").textContent = "Версия " + CONFIG.version + ". Ключ хранится только в этом браузере.";
+
+function renderList() {
+  $("list").replaceChildren(...chats.map(c => {
+    const row = document.createElement("div");
+    row.className = "chat" + (c.id === current ? " on" : "");
+    const open = document.createElement("button"), del = document.createElement("button");
+    open.textContent = c.title;
+    open.onclick = () => { current = c.id; $("side").classList.remove("open"); render(); };
+    del.textContent = "✕";
+    del.ariaLabel = "Удалить чат";
+    del.onclick = () => {
+      if (!confirm("Удалить чат?")) return;
+      if (c.id === current) controller?.abort();
+      chats = chats.filter(x => x !== c);
+      if (c.id === current) current = chats[0]?.id;
+      save(); render();
+    };
+    row.append(open, del);
+    return row;
+  }));
+}
+
+const clean = t => t.replace(/<think>[\s\S]*?(<\/think>|$)/g, "");
+
+function fill(body, m) {
+  if (m.role === "user") {
+    body.textContent = m.content + (m.attached ? "\n📎 " + m.attached : "");
+    (m.images || []).forEach(src => { const i = new Image(); i.src = src; body.append(i); });
+    return;
+  }
+  body.innerHTML = DOMPurify.sanitize(marked.parse(clean(m.content) || "…"), { FORBID_TAGS: ["img", "style", "form", "input"] });
+  body.querySelectorAll("pre code").forEach(code => {
+    hljs.highlightElement(code);
+    const b = document.createElement("button");
+    b.className = "copy";
+    b.textContent = "Копировать";
+    b.onclick = () => navigator.clipboard.writeText(code.textContent).then(() => b.textContent = "Скопировано");
+    code.parentElement.append(b);
+  });
+}
+
+function render() {
+  renderList();
+  const list = chat()?.messages || [];
+  $("msgs").replaceChildren(...list.map(m => {
+    const el = document.createElement("div"), body = document.createElement("div");
+    el.className = "msg " + m.role;
+    body.className = "body";
+    fill(body, m);
+    el.append(body);
+    return el;
+  }));
+  if (!list.length) $("msgs").innerHTML = '<div class="empty">Чем помочь?</div>';
+  $("msgs").scrollTop = $("msgs").scrollHeight;
+}
+
+function apiMessages(list) {
+  const vision = CONFIG.visionModels.includes(settings.model);
+  const lastImg = list.findLastIndex(m => m.images?.length);
+  const out = [];
+  let size = 0;
+  for (let i = list.length - 1; i >= 0; i--) {
+    const m = list[i];
+    const text = m.role === "user" ? m.content + (m.fileText || "") : clean(m.content);
+    size += text.length;
+    if (size > 16000 && out.length) break; // бережём бесплатный лимит
+    const content = vision && i === lastImg
+      ? [{ type: "text", text: text || "Что на фото?" }, ...m.images.slice(0, 3).map(url => ({ type: "image_url", image_url: { url } }))]
+      : text;
+    if (text || Array.isArray(content)) out.unshift({ role: m.role, content });
+  }
+  return [{ role: "system", content: settings.prompt }, ...out];
+}
+
+async function send() {
+  if (controller) return controller.abort();
+  const text = $("input").value.trim();
+  if (!text && !files.length) return;
+  if (!settings.key) return openSettings();
+  const images = files.filter(f => f.image).map(f => f.data);
+  if (images.length && !CONFIG.visionModels.includes(settings.model))
+    return alert("Эта модель не видит фото. Выберите в настройках: " + CONFIG.visionModels.join(", "));
+  if (!chat()) {
+    current = Date.now();
+    chats.unshift({ id: current, title: (text || files[0].name).slice(0, 40), messages: [] });
+  }
+  const c = chat();
+  c.messages.push({ role: "user", content: text, images, attached: files.map(f => f.name).join(", "),
+    fileText: files.filter(f => !f.image).map(f => "\n\nФайл " + f.name + ":\n" + f.data).join("") });
+  const request = apiMessages(c.messages);
+  const answer = { role: "assistant", content: "" };
+  c.messages.push(answer);
+  $("input").value = ""; $("input").style.height = ""; files = []; showFiles();
+  save(); render();
+
+  controller = new AbortController();
+  $("send").textContent = "Стоп";
+  let frame = 0;
+  const paint = () => {
+    frame = 0;
+    if (current !== c.id) return;
+    const box = $("msgs"), body = box.lastElementChild?.querySelector(".body");
+    const stick = box.scrollHeight - box.scrollTop - box.clientHeight < 80;
+    if (body) fill(body, answer);
+    if (stick) box.scrollTop = box.scrollHeight;
+  };
+  try {
+    const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
+      method: "POST", signal: controller.signal,
+      headers: { "Content-Type": "application/json", Authorization: "Bearer " + settings.key },
+      body: JSON.stringify({ model: settings.model, messages: request, stream: true })
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(res.status === 429 ? "Бесплатный лимит исчерпан, подождите немного." : err.error?.message || "Ошибка " + res.status);
+    }
+    const reader = res.body.getReader(), decoder = new TextDecoder();
+    let buffer = "";
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const lines = buffer.split("\n");
+      buffer = lines.pop();
+      for (const line of lines) {
+        if (!line.startsWith("data:") || line.includes("[DONE]")) continue;
+        const data = JSON.parse(line.slice(5));
+        if (data.error) throw new Error(data.error.message);
+        answer.content += data.choices?.[0]?.delta?.content || "";
+      }
+      if (!frame) frame = requestAnimationFrame(paint);
+    }
+  } catch (e) {
+    answer.content += e.name === "AbortError" ? "\n\n*Остановлено*" : "\n\n**Ошибка:** " + e.message;
+  }
+  controller = null;
+  $("send").textContent = "Отправить";
+  save(); paint();
+}
+
+function showFiles() {
+  $("files").replaceChildren(...files.map(f => {
+    const b = document.createElement("button");
+    b.textContent = f.name + " ✕";
+    b.onclick = () => { files = files.filter(x => x !== f); showFiles(); };
+    return b;
+  }));
+}
+
+async function shrink(file) {
+  const img = await createImageBitmap(file), k = Math.min(1, 1280 / Math.max(img.width, img.height));
+  const cv = document.createElement("canvas");
+  cv.width = img.width * k; cv.height = img.height * k;
+  cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
+  return cv.toDataURL("image/jpeg", 0.85);
+}
+
+$("file").onchange = async e => {
+  for (const f of e.target.files) {
+    const image = f.type.startsWith("image/");
+    try {
+      if (!image && f.size > 30000) { alert(f.name + ": файл больше 30 КБ"); continue; }
+      files.push({ name: f.name, image, data: image ? await shrink(f) : await f.text() });
+    } catch { alert("Не удалось открыть " + f.name); }
+  }
+  e.target.value = "";
+  showFiles();
+};
+
+function options(select, list, value) {
+  select.replaceChildren(...[...new Set([...list, value])].map(v => new Option(v, v)));
+  select.value = value;
+}
+
+async function openSettings() {
+  $("key").value = settings.key;
+  $("prompt").value = settings.prompt;
+  options($("model"), CONFIG.models, settings.model);
+  options($("mode"), modeNames, settings.mode);
+  $("set").showModal();
+  if (!settings.key) return;
+  try { // свежий список моделей прямо от Groq
+    const r = await fetch("https://api.groq.com/openai/v1/models", { headers: { Authorization: "Bearer " + settings.key } });
+    const ids = (await r.json()).data.map(m => m.id).filter(id => !/whisper|tts|orpheus|guard/i.test(id));
+    options($("model"), [...CONFIG.models, ...ids], $("model").value);
+  } catch {}
+}
+
+$("openSet").onclick = openSettings;
+$("close").onclick = () => $("set").close();
+$("mode").onchange = () => $("prompt").value = CONFIG.modes[$("mode").value];
+$("save").onclick = () => {
+  settings = { key: $("key").value.trim(), model: $("model").value, mode: $("mode").value, prompt: $("prompt").value };
+  store("ai_settings", settings);
+  $("set").close();
+};
+$("new").onclick = () => { current = null; $("side").classList.remove("open"); render(); };
+$("menu").onclick = e => { e.stopPropagation(); $("side").classList.toggle("open"); };
+document.querySelector("main").onclick = () => $("side").classList.remove("open");
+$("send").onclick = send;
+$("input").oninput = e => { e.target.style.height = ""; e.target.style.height = e.target.scrollHeight + 2 + "px"; };
+$("input").onkeydown = e => {
+  if (e.key === "Enter" && !e.shiftKey && !e.isComposing && !matchMedia("(pointer: coarse)").matches) {
+    e.preventDefault();
+    if (!controller) send();
+  }
+};
+render();
